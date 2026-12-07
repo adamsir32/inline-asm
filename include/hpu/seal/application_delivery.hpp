@@ -7,6 +7,11 @@
 
 namespace hpu::seal_adapter {
 
+// Shared CKKS package metadata for explicitly lowered native programs.
+hpu::delivery::ApplicationPackageRequest make_ckks_package_header(
+    const std::string& stem, const ::seal::SEALContext& context,
+    const hpu::runtime::HpuMemImage& image);
+
 // One independent SEAL Evaluator snapshot per lowered operation, in plan order.
 // Every snapshot is checked against the executor's final HPU_MEM words.
 // Only exported output prefixes become deployment goldens. An empty selection

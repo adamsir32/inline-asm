@@ -350,6 +350,13 @@ ApplicationPackageRequest make_planned(
 }
 } // namespace
 
+hpu::delivery::ApplicationPackageRequest make_ckks_package_header(
+    const std::string& stem, const ::seal::SEALContext& context,
+    const hpu::runtime::HpuMemImage& image)
+{
+    return base_request(stem, context, hpu::delivery::SchemeKind::ckks, image);
+}
+
 hpu::delivery::ApplicationPackageRequest make_ckks_application_package(
     const std::string& stem, const ::seal::SEALContext& context,
     const CkksLoweredProgram& lowered, const CkksRuntimeProgram& runtime,

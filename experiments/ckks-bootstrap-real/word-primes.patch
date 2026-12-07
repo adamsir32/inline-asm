@@ -1,0 +1,48 @@
+--- a/examples/ckks/test_ckks_bootstrap_cf_real.cpp
++++ b/examples/ckks/test_ckks_bootstrap_cf_real.cpp
+@@ -138,6 +138,7 @@
+     try
+     {
+         int log_n = 13, h = 5, repeats = 1, rounds = 1, ratio_log = 7, input_level = 1;
++        int special_bits = 60, special_count = 1;
+         int work_bits = 51, input_bits = 40, degree = 22, angles = 3;
+         bool single_only = false, in_place = false, square_between = false, algebra_only = false;
+         bool full_coefficients = false, compare_coefficients = false;
+@@ -157,6 +158,8 @@
+             else if (arg == "--rounds") rounds = std::stoi(value());
+             else if (arg == "--ratio-log") ratio_log = std::stoi(value());
+             else if (arg == "--input-level") input_level = std::stoi(value());
++            else if (arg == "--special-count") special_count = std::stoi(value());
++            else if (arg == "--special-bits") special_bits = std::stoi(value());
+             else if (arg == "--work-bits") work_bits = std::stoi(value());
+             else if (arg == "--input-bits") input_bits = std::stoi(value());
+             else if (arg == "--degree") degree = std::stoi(value());
+@@ -175,8 +178,8 @@
+         }
+         if (log_n < 10 || log_n > 16 || h < 1 || h > 64 || repeats < 1 || repeats > 10 ||
+             rounds < 1 || rounds > 10 || ratio_log < 4 || ratio_log > 12 ||
+-            input_level < 1 || input_level > 19 || work_bits < 40 || work_bits > 55 ||
+-            input_bits < 25 || input_bits > work_bits - ratio_log ||
++            input_level < 1 || input_level > 19 || special_count < 1 || special_count > 4 || special_bits < 30 || special_bits > 60 || work_bits < 30 || work_bits > 55 ||
++            input_bits < 16 || input_bits > work_bits - ratio_log ||
+             (degree != 22 && degree != 30 && degree != 59) || angles < 2 || angles > 4 ||
+             !std::isfinite(amplitude) || amplitude < 0 ||
+             !std::isfinite(max_tolerance) || max_tolerance <= 0)
+@@ -191,7 +194,7 @@
+         ParametersLiteral parameters{CKKS, static_cast<uint32_t>(log_n),
+             static_cast<uint32_t>(log_n - 1), static_cast<uint32_t>(input_bits),
+             static_cast<uint32_t>(h), 0, 0, {}, {}};
+-        parameters.set_log_modulus(std::vector<uint32_t>(20, work_bits), {60});
++        parameters.set_log_modulus(std::vector<uint32_t>(20, work_bits), std::vector<uint32_t>(special_count, special_bits));
+         PoseidonFactory::get_instance()->set_device_type(DEVICE_SOFTWARE);
+         auto context = PoseidonFactory::get_instance()->create_poseidon_context(parameters);
+         auto evaluator = PoseidonFactory::get_instance()->create_ckks_evaluator(context);
+@@ -229,7 +232,7 @@
+             actual_degree > degree || actual_degree < degree - 1)
+             throw std::runtime_error("unexpected fitted degree: " + std::to_string(actual_degree));
+         std::cout << "# N=" << (1 << log_n) << " slots=" << encoder.slot_count()
+-                  << " H=" << h << " Q=20x" << work_bits << " P=60 input_bits=" << input_bits
++                  << " H=" << h << " Q=20x" << work_bits << " P=" << special_count << "x" << special_bits << " input_bits=" << input_bits
+                   << " degree=" << actual_degree << " requested_degree=" << degree
+                   << " DA=" << angles << " K=" << k
+                   << " R=" << (1 << ratio_log) << " amplitude=" << amplitude
