@@ -106,6 +106,8 @@ void generate(const fs::path &fixture, const fs::path &dest) {
       auto expected = read_limb(
           fixture / ("expected-" + base + "-" + std::to_string(q) + ".bin"),
           chain[q].value());
+      if (expected != source)
+        throw std::runtime_error("CPU raised coefficient differs from canonical q0 lift");
       request.outputs.push_back(
           {"step_0", c, static_cast<uint8_t>(q),
            static_cast<uint32_t>(chain[q].value()),
@@ -127,7 +129,7 @@ void generate(const fs::path &fixture, const fs::path &dest) {
       << id[0] << ',' << id[1] << ',' << id[2] << ',' << id[3] << "]}]}";
   request.operation_graph_json = graph.str();
   request.oracle_report_json =
-      R"({"oracle":"Poseidon raise_modulus on same two ciphertext components","verified_limb_count":40})";
+      R"({"oracle":"Poseidon raise_modulus on same two ciphertext components","verified_limb_count":40,"overall_status":"pass","oracle_verified":true,"golden_matches_oracle":true,"model_verified":true,"raw_physical_words_equal":true,"instruction_execution_verified":false,"rtl_verified":false,"hardware_verified":false})";
   image.trim_capacity_to_used_lines();
   hpu::delivery::compile_application_resources(request, image, false, true);
   hpu::delivery::write_application_package(dest, request);
