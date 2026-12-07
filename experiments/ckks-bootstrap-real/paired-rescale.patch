@@ -1,0 +1,149 @@
+--- a/examples/ckks/test_ckks_bootstrap_cf_real.cpp
++++ b/examples/ckks/test_ckks_bootstrap_cf_real.cpp
+@@ -138,6 +138,7 @@
+     try
+     {
+         int log_n = 13, h = 5, repeats = 1, rounds = 1, ratio_log = 7, input_level = 1;
++        int special_bits = 60, special_count = 1;
+         int work_bits = 51, input_bits = 40, degree = 22, angles = 3;
+         bool single_only = false, in_place = false, square_between = false, algebra_only = false;
+         bool full_coefficients = false, compare_coefficients = false;
+@@ -157,6 +158,8 @@
+             else if (arg == "--rounds") rounds = std::stoi(value());
+             else if (arg == "--ratio-log") ratio_log = std::stoi(value());
+             else if (arg == "--input-level") input_level = std::stoi(value());
++            else if (arg == "--special-count") special_count = std::stoi(value());
++            else if (arg == "--special-bits") special_bits = std::stoi(value());
+             else if (arg == "--work-bits") work_bits = std::stoi(value());
+             else if (arg == "--input-bits") input_bits = std::stoi(value());
+             else if (arg == "--degree") degree = std::stoi(value());
+@@ -175,8 +178,8 @@
+         }
+         if (log_n < 10 || log_n > 16 || h < 1 || h > 64 || repeats < 1 || repeats > 10 ||
+             rounds < 1 || rounds > 10 || ratio_log < 4 || ratio_log > 12 ||
+-            input_level < 1 || input_level > 19 || work_bits < 40 || work_bits > 55 ||
+-            input_bits < 25 || input_bits > work_bits - ratio_log ||
++            input_level < 1 || input_level > 19 || special_count < 1 || special_count > 4 || special_bits < 30 || special_bits > 60 || work_bits < 24 || work_bits > 32 ||
++            input_bits < 16 || input_bits > 32 - ratio_log ||
+             (degree != 22 && degree != 30 && degree != 59) || angles < 2 || angles > 4 ||
+             !std::isfinite(amplitude) || amplitude < 0 ||
+             !std::isfinite(max_tolerance) || max_tolerance <= 0)
+@@ -191,7 +194,9 @@
+         ParametersLiteral parameters{CKKS, static_cast<uint32_t>(log_n),
+             static_cast<uint32_t>(log_n - 1), static_cast<uint32_t>(input_bits),
+             static_cast<uint32_t>(h), 0, 0, {}, {}};
+-        parameters.set_log_modulus(std::vector<uint32_t>(20, work_bits), {60});
++        std::vector<uint32_t> physical(39, work_bits);
++        physical[0] = 32;
++        parameters.set_log_modulus(physical, std::vector<uint32_t>(special_count, special_bits));
+         PoseidonFactory::get_instance()->set_device_type(DEVICE_SOFTWARE);
+         auto context = PoseidonFactory::get_instance()->create_poseidon_context(parameters);
+         auto evaluator = PoseidonFactory::get_instance()->create_ckks_evaluator(context);
+@@ -206,7 +211,7 @@
+         Encryptor encryptor(context, pk, keygen.secret_key());
+         Decryptor decryptor(context, keygen.secret_key());
+         const int k = degree >= 48 ? 25 : (degree + 2) / 2;
+-        EvalModPoly poly(context, CosDiscrete, std::ldexp(1.0, work_bits), 1,
++        EvalModPoly poly(context, CosDiscrete, std::ldexp(1.0, 2*work_bits), 1,
+                          ratio_log, angles, k, 0, degree);
+         if (degree == 22) check_coefficient_api(poly);
+         EvalModPoly baseline_poly = poly;
+@@ -229,7 +234,7 @@
+             actual_degree > degree || actual_degree < degree - 1)
+             throw std::runtime_error("unexpected fitted degree: " + std::to_string(actual_degree));
+         std::cout << "# N=" << (1 << log_n) << " slots=" << encoder.slot_count()
+-                  << " H=" << h << " Q=20x" << work_bits << " P=60 input_bits=" << input_bits
++                  << " H=" << h << " Q=32+38x" << work_bits << " P=" << special_count << "x" << special_bits << " input_bits=" << input_bits
+                   << " degree=" << actual_degree << " requested_degree=" << degree
+                   << " DA=" << angles << " K=" << k
+                   << " R=" << (1 << ratio_log) << " amplitude=" << amplitude
+@@ -278,7 +283,7 @@
+             catch (const std::invalid_argument &) { rejected = true; }
+             if (!rejected) throw std::runtime_error("level-zero input was not rejected");
+             auto bad_scale = fresh;
+-            bad_scale.scale() = std::ldexp(1.0, work_bits);
++            bad_scale.scale() = std::ldexp(1.0, 33);
+             rejected = false;
+             try { evaluator->bootstrap_real(bad_scale, ignored, relin, galois, encoder, poly); }
+             catch (const std::invalid_argument &) { rejected = true; }
+@@ -303,7 +308,7 @@
+                         V decoded;
+                         encoder.decode(plain, decoded);
+                         auto stats = error(decoded, expected_source);
+-                        const int used = 19 - destination.level();
++                        const int used = 38 - destination.level();
+                         const int expected = 6 + static_cast<int>(std::ceil(std::log2(actual_degree + 1))) + angles;
+                         std::cout << (lane == 1 ? "single" : "dual")
+                                   << (compare_coefficients ? (variant == 0 ? "_baseline" : "_candidate") : "")
+--- a/src/poseidon/evaluator/evaluator_ckks_base.cpp
++++ b/src/poseidon/evaluator/evaluator_ckks_base.cpp
+@@ -796,7 +796,7 @@
+     std::map<int, SimPower> power_basis_sim;
+     power_basis_sim[1] = {input_level, input_scale};
+ 
+-    auto level_consumed_per_rescale = 1;
++    auto level_consumed_per_rescale = 2;
+     gen_power_sim(power_basis_sim, 1 << log_degree, level_consumed_per_rescale);
+     for (auto i = (1 << log_split) - 1; i > 2; i--)
+     {
+@@ -886,6 +886,7 @@
+     }
+ 
+     rescale(baby_steps[0].value, baby_steps[0].value);
++    rescale(baby_steps[0].value, baby_steps[0].value);
+     ct_res = baby_steps[0].value;
+ }
+ 
+@@ -1040,6 +1041,7 @@
+         relinearize(b, b, relin_key);
+     }
+     rescale(b, b);
++    rescale(b, b);
+     multiply_relin_dynamic(b, xpow, b, relin_key);
+ 
+     add_dynamic(a, b, b, encoder);
+@@ -1246,7 +1248,7 @@
+             return;
+         }
+ 
+-        update_level_and_scale_baby_step(poly.lead(), target_level, output_scale, poly.level(), poly.scale());
++        update_level_and_scale_baby_step(poly.lead(), target_level, output_scale, poly.level(), poly.scale(), 2);
+         poly_vec_res.push_back(poly);
+         op_res.level_ = poly.level();
+         op_res.scale_ = poly.scale();
+@@ -1266,7 +1268,7 @@
+ 
+     int level_new;
+     double scale_new;
+-    update_level_and_scale_giant_step(poly.lead(), target_level, output_scale, x_pow.scale_, level_new, scale_new);
++    update_level_and_scale_giant_step(poly.lead(), target_level, output_scale, x_pow.scale_, level_new, scale_new, 2);
+ 
+     SimPower op_res_recurse_sq{};
+     SimPower op_res_recurse_sr{};
+@@ -1275,7 +1277,7 @@
+ 
+     // rescale simulation
+     {
+-        auto level_consumed_per_rescale = 1;
++        auto level_consumed_per_rescale = 2;
+         for (auto i = 0; i < level_consumed_per_rescale; i++)
+         {
+             op_res_recurse_sq.scale_ = op_res_recurse_sq.scale_ / context_.parameters_literal()->q()[op_res_recurse_sq.level_].value();
+@@ -1842,7 +1844,7 @@
+     LinearMatrixGroup coeff_to_slot_dft_matrix;
+     // step=1 (single prime per matrix, like lattigo's CoeffsToSlots factorization): each matrix
+     // multiply is followed by exactly one rescale, consuming one level instead of two.
+-    tmp_matrix.create(coeff_to_slot_dft_matrix, const_cast<CKKSEncoder &>(encoder), 1);
++    tmp_matrix.create(coeff_to_slot_dft_matrix, const_cast<CKKSEncoder &>(encoder), 2);
+ 
+     if (real_only)
+     {
+@@ -1885,7 +1887,7 @@
+         vector<double> weights(encoder.slot_count(), 1.0);
+         weights[0] = 0.5;
+         tmp_matrix_inverse.create(slot_to_coeff_dft_matrix,
+-                                  const_cast<CKKSEncoder &>(encoder), 1, weights);
++                                  const_cast<CKKSEncoder &>(encoder), 2, weights);
+         Ciphertext half, conjugated;
+         dft(ciph_real_mod, slot_to_coeff_dft_matrix, half, galois_keys);
+         conjugate(half, galois_keys, conjugated);
