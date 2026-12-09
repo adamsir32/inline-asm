@@ -1,6 +1,7 @@
 // Host-only adapter to the recipient-supplied Q43 reference. No secret is
 // written.
 #include "poseidon/advance/homomorphic_dft.h"
+#include "poseidon/advance/homomorphic_mod.h"
 #include "poseidon/ckks_encoder.h"
 #include "poseidon/decryptor.h"
 #include "poseidon/encryptor.h"
@@ -198,10 +199,14 @@ Ciphertext projection_fixture(ParametersLiteral literal,
   return result;
 }
 #include "dft_fixture.inc"
-#include "evalmod_fixture.inc"
-#include "evalmod_plan.inc"
+
+// The generated planner defines the types consumed by the reference graph.
 #include "host_plan.inc"
-#include "poseidon/advance/homomorphic_mod.h"
+
+#include "evalmod_plan.inc"
+
+#include "evalmod_fixture.inc"
+
 int main(int argc, char **argv) {
   try {
     if (argc != 2)

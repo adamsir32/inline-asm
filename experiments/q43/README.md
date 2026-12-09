@@ -9,7 +9,7 @@ The fixed profile is s2c-first-degree22-da3-q43-dnum4-real-only. N=65536, all 32
     cmake --build /tmp/q43-host --target export_switch_fixture -j4
     OMP_NUM_THREADS=4 /tmp/q43-host/export_switch_fixture /data/new-fixture
 
-Build the Producer with the same SEAL-enabled CMake configuration as the CKKS examples. Run the graph in an empty output location on a machine with sufficient storage for unpacked stage packages.
+Configure the Producer with HPU_ENABLE_SEAL_INTEGRATION=ON and HPU_SEAL_SOURCE_DIR pointing at its modified-SEAL checkout. Run the graph in an empty output location on a machine with sufficient storage for unpacked stage packages.
 
     cmake --build build --target hpu_q43_switch -j4
     build/hpu_q43_switch /data/new-fixture /data/new-packages
@@ -19,4 +19,3 @@ The emitted instructions apply the three StC matrices with Poseidon's rotation e
 Dense RNS objects stay in DDR. Each 32-bit polynomial occupies 256 KiB. Q and P are rebound per kernel. The full pool contains 65 primes but no operation needs all 65 active. Q28/P28 and Q42/P14 use 56 local entries. A single Q43/P11 switching key occupies 108 MiB before twiddles and workspace. The System-test tile importer stages live polynomial banks and DMA regions between smaller launches.
 
 The CPU reference uses ordinary BSGS with canonical Galois keys. It implements the same diagonals and rotation semantics as the reference GPU's double-hoist optimization. Independently generated keys and switching-rounding differences permit different physical ciphertexts across implementations. Word comparisons refer to the host oracle generated for the same fixture. The supplied V100 smoke run reported maximum error 0.000860079516. Real HPU execution remains NOT RUN.
-
