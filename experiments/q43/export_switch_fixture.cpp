@@ -14,11 +14,13 @@
 #include <fstream>
 #include <iomanip>
 #include <iostream>
+#include <random>
 #include <set>
 #include <stdexcept>
 using namespace poseidon;
 namespace fs = std::filesystem;
 constexpr size_t N = 65536;
+bool write_limb_files = true;
 using Words = std::vector<uint64_t>;
 
 SecretKey project(const SecretKey &key, const PoseidonContext &ctx, size_t q,
@@ -39,6 +41,8 @@ SecretKey project(const SecretKey &key, const PoseidonContext &ctx, size_t q,
 
 void dump(const fs::path &dir, const std::string &name, const uint64_t *ntt,
           const util::NTTTables &table) {
+  if (!write_limb_files)
+    return;
   Words a(ntt, ntt + N);
   util::inverse_ntt_negacyclic_harvey(a.data(), table);
   std::vector<uint32_t> words(a.begin(), a.end());
@@ -183,18 +187,40 @@ Ciphertext projection_fixture(ParametersLiteral literal,
   Decryptor(local, key).decrypt(result, pt);
   std::vector<std::complex<double>> actual;
   encoder.decode(pt, actual);
-  double error = 0;
-  if (actual.size() != slots.size())
-    throw std::runtime_error("slot count");
-  for (size_t i = 0; i < slots.size(); ++i) {
-    const double diff = std::abs(actual[i] - slots[i]);
-    if (!std::isfinite(diff))
-      throw std::runtime_error("non-finite projection");
-    error = std::max(error, diff);
-  }
-  std::cout << "full reference slots=" << actual.size()
-            << " max_complex_error=" << error << std::endl;
-  if (error > 1e-3)
+  const auto metrics = [&](const auto &decoded, double offset,
+                           const char *stage) {
+    if (decoded.size() != slots.size())
+      throw std::runtime_error("slot count");
+    double maximum = 0, imaginary = 0;
+    long double sum_squared = 0;
+    for (size_t i = 0; i < slots.size(); ++i) {
+      const double diff = std::abs(decoded[i] - (slots[i] + offset));
+      if (!std::isfinite(diff))
+        throw std::runtime_error("non-finite slot");
+      maximum = std::max(maximum, diff);
+      imaginary = std::max(imaginary, std::abs(decoded[i].imag()));
+      sum_squared += diff * diff;
+    }
+    std::cout << std::setprecision(12) << stage << " slots=" << slots.size()
+              << " max_complex_error=" << maximum
+              << " rmse=" << std::sqrt(sum_squared / slots.size())
+              << " max_abs_imag=" << imaginary << std::endl;
+    return maximum <= 1e-3;
+  };
+  const bool refresh_ok = metrics(actual, 0, "full reference");
+  // Exercise the refreshed ciphertext at its reported Q24 level and scale.
+  Ciphertext next = result;
+  Plaintext addend;
+  encoder.encode(0.125, next.parms_id(), next.scale(), addend);
+  for (size_t j = 0; j < count; ++j)
+    for (size_t i = 0; i < N; ++i) {
+      const size_t k = j * N + i;
+      next.data(0)[k] = (next.data(0)[k] + addend.data()[k]) % q[j].value();
+    }
+  Decryptor(local, key).decrypt(next, pt);
+  encoder.decode(pt, actual);
+  const bool continued_ok = metrics(actual, 0.125, "post-refresh add 0.125");
+  if (!refresh_ok || !continued_ok)
     throw std::runtime_error("full bootstrap precision threshold");
   return result;
 }
@@ -209,8 +235,16 @@ Ciphertext projection_fixture(ParametersLiteral literal,
 
 int main(int argc, char **argv) {
   try {
-    if (argc != 2)
-      throw std::invalid_argument("usage: export_switch_fixture NEW_DIRECTORY");
+    if (argc != 2 && argc != 3)
+      throw std::invalid_argument("usage: export_switch_fixture NEW_DIRECTORY "
+                                  "[wave|random|one|zero|impulse|boundary]");
+    const std::string profile = argc == 3 ? argv[2] : "wave";
+    const std::set<std::string> profiles = {"wave", "random",  "one",
+                                            "zero", "impulse", "boundary"};
+    if (!profiles.count(profile))
+      throw std::invalid_argument("unknown slot profile: " + profile);
+    write_limb_files = argc == 2;
+    std::cout << "slot profile=" << profile << std::endl;
     fs::path dir = argv[1];
     if (!fs::create_directory(dir))
       throw std::runtime_error("directory already exists");
@@ -228,8 +262,19 @@ int main(int argc, char **argv) {
     auto dl = project(dense, lo, 2, 2), sl = project(sparse, lo, 2, 2);
     auto dh = project(dense, hi, 43, 11), sh = project(sparse, hi, 43, 11);
     std::vector<double> slots(N / 2);
-    for (size_t i = 0; i < slots.size(); ++i)
-      slots[i] = .3 * std::sin(.07 * i) + .2 * std::cos(.17 * i);
+    std::mt19937_64 random(43);
+    for (size_t i = 0; i < slots.size(); ++i) {
+      if (profile == "wave")
+        slots[i] = .3 * std::sin(.07 * i) + .2 * std::cos(.17 * i);
+      else if (profile == "random")
+        slots[i] = static_cast<double>(random() >> 11) * 0x1p-53 - .5;
+      else if (profile == "one")
+        slots[i] = 1.;
+      else if (profile == "impulse")
+        slots[i] = i == 0 ? 1. : 0.;
+      else if (profile == "boundary")
+        slots[i] = i % 2 == 0 ? -1. : 1.;
+    }
     auto stc =
         export_dft(ParametersLiteral(CKKS, 16, 15, 40, 32768, 1, Modulus(0), q,
                                      p, sec_level_type::none),

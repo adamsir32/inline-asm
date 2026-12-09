@@ -19,3 +19,18 @@ The fixed delivery fixture uses a fresh symmetric Q6 ciphertext and independentl
 | Real HPU timing, IRQ, hart routing, memory coherence and accuracy | NOT RUN |
 
 Each model stage consumes the preceding model output. The final hardware-model output matches the host ciphertext that produced the reported fixed-fixture error, coefficient for coefficient. The on-board ST compares recovered ciphertexts and exports the final Q24 DDR words for each lane. It carries no secret and performs no decryption.
+
+## Input range on the pinned profile
+
+Additional CPU reference runs each used a fresh encryption and keys over 32,768 slots. An encrypted addition of 0.125 after refresh produced the same errors to the reported precision. The slot metric includes both the real and imaginary parts. Only the wave fixture in the preceding table was replayed through all HPU instructions.
+
+| Slot input | Maximum complex error | RMSE | Maximum absolute imaginary part | At 0.001 |
+|---|---:|---:|---:|---|
+| Validation waveform | 0.00086118559006 | 0.000277613336244 | 0.000108891959161 | PASS |
+| Seeded uniform [−0.5, 0.5) | 0.000865165554487 | 0.000330495288466 | 7.85898221768e-06 | PASS |
+| Constant 1 | 0.00672534527808 | 0.00671501957672 | 3.98324547249e-05 | FAIL |
+| Zero | 9.72891989397e-05 | 1.20601832885e-06 | 9.72349463827e-05 | PASS |
+| Unit impulse | 0.00673444371561 | 3.72214471336e-05 | 2.14610245598e-05 | FAIL |
+| Alternating −1 and +1 | 0.00673690479614 | 0.00671503816649 | 2.68948951545e-05 | FAIL |
+
+The required 0.001 bound holds for the published waveform. Inputs reaching unit magnitude exceeded that bound in the host reference with the original Q43 parameters. The input amplitude of the fixed V100 profile and the precision threshold were preserved.
