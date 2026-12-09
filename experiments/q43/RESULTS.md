@@ -14,7 +14,7 @@ The fixed delivery fixture uses a fresh symmetric Q6 ciphertext and independentl
 | Native instruction model | 160 kernels, 2,704,476 encoded instructions, 764,018,688 output words matched against the host oracle across all kernels |
 | Linux delivery stream replay | 2,100 tiles, 2,728,720 instructions including tile boundaries, 12 complete ciphertext Golden checkpoints, final 48 limbs exact |
 | Memory | Largest unpartitioned image 757,798,656 bytes; peak tile with guard 28,365,568 bytes; reusable backing store 374,865,920 bytes per lane |
-| Nexus-AM | Two native RV64 ELFs reproduced all 778 and 5,578 fixed instruction words |
+| Nexus-AM | Two stage ELFs reproduced all 778 and 5,578 fixed instruction words. The full native ELF linked all 1,303 distinct words needed by the 2,100 tiles; its debugger transport awaits a board |
 | Linux System-test | Fresh cross-build using original Runtime, static RV64GC ELF; five objects passed no-V check; 12 existing software tests passed |
 | Real HPU timing, IRQ, hart routing, memory coherence and accuracy | NOT RUN |
 
