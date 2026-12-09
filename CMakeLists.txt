@@ -519,6 +519,9 @@ if(HPU_ENABLE_SEAL_DIFFERENTIAL_ORACLE OR HPU_ENABLE_SEAL_INTEGRATION)
             hpu_seal_ckks_codegen
     )
 
+    add_executable(hpu_q43_switch examples/q43_switch_application.cpp)
+    target_link_libraries(hpu_q43_switch PRIVATE hpu_seal_ckks_codegen)
+
     add_executable(hpu_ckks_modraise_example examples/ckks_modraise_application.cpp)
     target_link_libraries(hpu_ckks_modraise_example PRIVATE hpu_seal_ckks_codegen)
 
