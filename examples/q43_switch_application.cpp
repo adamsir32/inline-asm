@@ -597,8 +597,11 @@ Physical run_eval(const fs::path &dir, const fs::path &dest,
 
 int main(int argc, char **argv) {
   try {
-    if (argc != 3)
-      throw std::invalid_argument("usage: hpu_q43_switch FIXTURE NEW_OUTPUT");
+    const bool low_interval =
+        argc == 4 && std::string(argv[3]) == "--through-raise";
+    if (argc != 3 && !low_interval)
+      throw std::invalid_argument(
+          "usage: hpu_q43_switch FIXTURE NEW_OUTPUT [--through-raise]");
     fs::path dir = argv[1], dest = argv[2];
     if (!fs::create_directory(dest))
       throw std::runtime_error("output exists");
@@ -611,7 +614,7 @@ int main(int argc, char **argv) {
       throw std::runtime_error("expected Q43/P22");
     Physical carry;
     double prepared_scale = 0;
-    for (int i = -3; i < 5; ++i) {
+    for (int i = -3; i < (low_interval ? 2 : 5); ++i) {
       const size_t q = i < 0    ? 3 - i
                        : i == 4 ? 24
                        : i == 3 ? 39
