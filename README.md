@@ -12,6 +12,7 @@ SSA 识别数据复用，安排片上对象和 bank，自动生成加载、释�
 
 | 任务 | 文档 |
 | --- | --- |
+| CKKS Q43 完整实数自举 | [参考与指令生成](experiments/q43/README.md)、[精度和回放结果](experiments/q43/RESULTS.md)、[Linux 双 lane 上板](https://github.com/adamsir32/System-test/tree/feature/ckks-bootstrap-real#q43-board) |
 | 编写应用和 ST 用例 | [Evaluator 入门](doc/getting-started/HPU_EVALUATOR_FRONTEND.md)、[应用编程手册](doc/reference/HPU_SEAL_API_REFERENCE.md) |
 | 理解 IR、调度、内存和 runtime | [项目架构](doc/architecture/HPU_ARCHITECTURE.md) |
 | 消费数据、指令和 golden | [应用包 V1](doc/delivery/HPU_APPLICATION_PACKAGE_V1.md)、[IT 交接清单](doc/delivery/IT_HANDOFF_CHECKLIST.md) |
@@ -148,3 +149,9 @@ PMUL 执行。在线 PMUL 为 2026-10-22 追加扩展，目标 RTL 必须支持�
 [语义映射](doc/examples/PIR_PSI_TRIDENT_SEMANTIC_ALIGNMENT.md)与
 [独立集成验证报告](doc/examples/PIR_PSI_TRIDENT_ALIGNMENT_VALIDATION.md)。
 软件/指令验证通过不自动证明集合匹配语义正确。
+
+## 7. CKKS Q43 完整实数自举
+
+[完整应用](examples/q43_switch_application.cpp) 的生产目标为 `hpu_q43_switch`。默认执行 StC、稀疏切钥、有符号升模、CtS、EvalMod 和最终实数投影。固定配置使用 N=65,536、32,768 个实数槽、Q43/P22，输入 Q6、输出 Q24，scale 均为 `2^40`。
+
+软件模型连续执行 160 个子程序，固定波形最大复数误差为 0.000861259。单位幅值样例的误差超过 0.001，适用范围见[实测记录](experiments/q43/RESULTS.md)。真实 HPU 验收待测。接收方可用 [System-test 上板入口](https://github.com/adamsir32/System-test/tree/feature/ckks-bootstrap-real#q43-board) 自动取得固定数据。

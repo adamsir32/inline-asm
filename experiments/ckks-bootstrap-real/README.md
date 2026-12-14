@@ -1,4 +1,6 @@
-# Real CKKS bootstrap experiments
+# Earlier CKKS experiments and standalone ModRaise
+
+For the complete N=65,536 Q43/P22 bootstrap, use the [Q43 application](../q43/README.md) and [measured results](../q43/RESULTS.md). The experiments below cover the earlier parameter sets and the separate `st09_01_ckks_modraise` test.
 
 The full CPU reference is Poseidon gs/feat-hoist at 3fb4f17fe83c6b396b800cd7c136a36ca33f1070. Build its test_ckks_bootstrap_cf_real target and run:
 
